@@ -91,8 +91,8 @@ class ForgejoWebhookController < ApplicationController
     Rails.logger.info "Forgejo Webhook: Pull request #{action}: ##{pr_number} - #{title}"
     
     # Process PR title and body for issue references
-    process_commit_message2(user, title, pr)
-    process_commit_message2(body, pr) if body.present?
+    process_commit_message2(user, title, body, pr)
+    # process_commit_message2(body, pr) if body.present?
   end
 
   def handle_issues_event(payload)
@@ -128,7 +128,7 @@ class ForgejoWebhookController < ApplicationController
     end
   end
 
-  def process_commit_message2(user, message, commit_data)
+  def process_commit_message2(user, title, body, commit_data)
     # Find issue references in commit message (e.g., #123, refs #123, fixes #123)
     issue_pattern = /(?:refs?|references?|fixes?|fixed|close[sd]?)\s*#(\d+)/i
     simple_pattern = /#(\d+)/
@@ -136,19 +136,19 @@ class ForgejoWebhookController < ApplicationController
     issue_ids = []
     
     # Look for keyword references first
-    message.scan(issue_pattern) do |match|
+    title.scan(issue_pattern) do |match|
       issue_ids << match[0].to_i
     end
     
     # If no keyword references found, look for simple #123 references
     if issue_ids.empty?
-      message.scan(simple_pattern) do |match|
+      title.scan(simple_pattern) do |match|
         issue_ids << match[0].to_i
       end
     end
     
     issue_ids.uniq.each do |issue_id|
-      update_issue2(user, issue_id, message, commit_data)
+      update_issue2(user, issue_id, title, body, commit_data)
     end
   end
 
@@ -185,7 +185,7 @@ class ForgejoWebhookController < ApplicationController
     Rails.logger.error "Forgejo Webhook: Error updating issue ##{issue_id}: #{e.message}"
   end
 
-  def update_issue2(user, issue_id, message, commit_data)
+  def update_issue2(user, issue_id, title, body, commit_data)
     issue = Issue.find_by(id: issue_id)
     
     unless issue
@@ -200,12 +200,12 @@ class ForgejoWebhookController < ApplicationController
     end
     
     # Create a journal entry (comment) on the issue
-    journal = issue.init_journal(user, create_journal_notes2(message, commit_data))
+    journal = issue.init_journal(user, create_journal_notes2(title, body, commit_data))
     
     # Check if we should close or reopen the issue
-    if should_close_issue?(message)
+    if should_close_issue?(title)
       close_issue(issue) if issue.status.is_closed == false
-    elsif should_reopen_issue?(message)
+    elsif should_reopen_issue?(title)
       reopen_issue(issue) if issue.status.is_closed == true
     end
     
@@ -241,26 +241,24 @@ class ForgejoWebhookController < ApplicationController
     notes
   end
 
-  def create_journal_notes2(user, message, commit_data)
-    notes = "Commit referenced this issue"
-    
-    if commit_data['sha'] || commit_data['id']
-      sha = commit_data['sha'] || commit_data['id']
-      short_sha = sha[0..7]
-      notes += ": @#{short_sha}@"
+  def create_journal_notes2(user, title, body, commit_data)    
+    notes = <<~TEXT
+    ■ プルリクエスト ##{commit_data['number']}
+    #{title}
+    TEXT
+
+    if body.present?
+      notes += <<~TEXT
+
+    bq. #{body}
+    TEXT
     end
-    
-    if commit_data['url']
-      notes += "\n\n#{commit_data['url']}"
-    end
-    
-    if message.present?
-      # Limit message length in notes
-      commit_msg = message.lines.first&.strip || message
-      commit_msg = commit_msg[0..200] + '...' if commit_msg.length > 200
-      notes += "\n\n> #{commit_msg}"
-    end
-    
+
+    notes += <<~TEXT
+
+    URL: #{commit_data['url']}
+    TEXT
+
     notes
   end
 
