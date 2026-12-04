@@ -243,7 +243,9 @@ class ForgejoWebhookController < ApplicationController
 
   def create_journal_notes2(title, body, commit_data)    
     notes = <<~TEXT
+    ====
     ■PR「#{title}」　No.#{commit_data['number']} 
+    ====
     TEXT
 
     if body.present?
