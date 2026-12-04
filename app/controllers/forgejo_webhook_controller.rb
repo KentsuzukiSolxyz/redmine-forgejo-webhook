@@ -241,7 +241,7 @@ class ForgejoWebhookController < ApplicationController
     notes
   end
 
-  def create_journal_notes2(user, title, body, commit_data)    
+  def create_journal_notes2(title, body, commit_data)    
     notes = <<~TEXT
     ■ プルリクエスト ##{commit_data['number']}
     #{title}
