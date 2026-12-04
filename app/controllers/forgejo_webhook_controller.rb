@@ -78,7 +78,7 @@ class ForgejoWebhookController < ApplicationController
   end
 
   def handle_pull_request_event(payload)
-    user_login = payload['user']['login']
+    user_login = payload['pull_request']['user']['login']
     user = User.find_by_login(user_login)
     user ||= User.anonymous
 
