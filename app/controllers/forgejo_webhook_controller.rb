@@ -249,9 +249,9 @@ class ForgejoWebhookController < ApplicationController
 
     if body.present?
       notes += <<~TEXT
-    　#{body}
+      #{body}
       ===========================================
-    　TEXT
+      TEXT
     end
 
     notes += <<~TEXT
